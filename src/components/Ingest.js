@@ -224,6 +224,8 @@ class Ingest extends Component {
         console.log("[capture] Set options for: ", presets);
         let options = [];
         let lines = {};
+        // Presets which have the number fixed in their name (e.g. _n61)
+        let fixed_numbers = {};
         for(let d in presets) {
             // Here we iterate dynamic presets
             const cur_date = moment().format('YYYY-MM-DD');
@@ -233,6 +235,7 @@ class Ingest extends Component {
                 for(let i in preset) {
                     let {name, id, line} = preset[i];
                     lines[id] = line;
+                    fixed_numbers[id] = /_n\d+(_|$)/.test(name);
                     name = name.replace("yyyy-mm-dd", cur_date);
                     options.push({key: id, text: name, value: id})
                 }
@@ -244,6 +247,7 @@ class Ingest extends Component {
                 for(let i in preset) {
                     let {name, id, line} = preset[i];
                     lines[id] = line;
+                    fixed_numbers[id] = /_n\d+(_|$)/.test(name);
                     name = name.replace("DATE", cur_date);
                     name = name.replace("yyyy-mm-dd", cur_date);
                     name = name.replace("NUM", "n" + jsonst.num_prt[line.content_type]);
@@ -252,7 +256,7 @@ class Ingest extends Component {
                 }
             }
         }
-        this.setState({options, lines}, () => {
+        this.setState({options, lines, fixed_numbers}, () => {
             if(jsonst.isRec && jsonst.line && this.state.recover) {
                 // Here we need put selected option in ui only
                 // when page opened and record already stated
@@ -265,7 +269,7 @@ class Ingest extends Component {
     };
 
     setLine = (line_id, jsonst) => {
-        const {lines, options} = this.state;
+        const {lines, options, fixed_numbers} = this.state;
         let line = lines[line_id];
         const final_name = options.find(i => i.value === line_id)?.text;
         if(!final_name) {
@@ -280,7 +284,8 @@ class Ingest extends Component {
         line.final_name = final_name.replace("NUM", "n"+num);
         line.final_name = final_name.replace("PRT", "p"+prt);
         line.part = (line.collection_type === "CONGRESS") ? line.part : prt;
-        line.number = (line.collection_type === "CONGRESS") ? line.number : num;
+        // Keep the number saved with the preset when its name carries one, else use the capture counter
+        line.number = (line.collection_type === "CONGRESS" || fixed_numbers[line_id]) ? line.number : num;
         line.holiday = jsonst.isHag;
         line.capture_date = jsonst.date;
         if(line.content_type === "LESSON_PART") {
